@@ -1,0 +1,12 @@
+{
+  "name": "sde-yoav-notify",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Push-notification backend for the Sde Yoav rain-gauge site (Cloudflare Worker).",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  }
+}
