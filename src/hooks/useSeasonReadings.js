@@ -21,6 +21,10 @@ export function useSeasonReadings(season) {
       return undefined;
     }
     setLoading(true);
+    // Clear immediately on a season switch rather than leaving the
+    // previous season's docs showing under the new season's heading until
+    // the fresh query resolves.
+    setReadings([]);
     // No orderBy here on purpose — combined with the equality filter it'd
     // need a composite index; a season's worth of docs is small enough to
     // just sort client-side instead.

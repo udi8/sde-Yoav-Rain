@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeasonSummaries } from '../hooks/useSeasonSummaries';
 import { useSeasonReadings } from '../hooks/useSeasonReadings';
@@ -43,10 +43,19 @@ export function PublicPage() {
   // to be the same season (the common case).
   const { readings: currentSeasonReadings, loading: currentLoading, error: currentError } =
     useSeasonReadings(nowSeason);
-  const { readings: activeSeasonReadings, loading: activeLoading, error: activeError } =
-    useSeasonReadings(activeSeason);
+  const { readings: activeSeasonReadings, error: activeError } = useSeasonReadings(activeSeason);
 
-  const loading = summariesLoading || currentLoading || activeLoading;
+  // Only the very first load shows the page's loading state. Once there's
+  // something on screen, picking a different season from the dropdown
+  // below re-queries in the background instead of blanking the whole page
+  // out and back in — which, besides the flash, was also resetting scroll
+  // position on every pick.
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  useEffect(() => {
+    if (!summariesLoading && !currentLoading) setHasLoadedOnce(true);
+  }, [summariesLoading, currentLoading]);
+
+  const loading = !hasLoadedOnce;
   const error = summariesError || currentError || activeError;
 
   const latest = currentSeasonReadings[currentSeasonReadings.length - 1] || null;
