@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { seasonForDate } from '../utils/season';
 import { formatDateIL } from '../utils/format';
 import { formatAdminName } from '../utils/adminName';
+import { updateSeasonSummaryIfNewer } from '../utils/seasonSummary';
 import { DateField } from './DateField';
 
 // Free-date entry for pre-2021 data (1991 paper records, not yet
@@ -36,6 +37,7 @@ export function AdminHistoricalForm() {
         source: 'historical',
         enteredBy: formatAdminName(adminProfile) || user?.displayName || user?.email || null,
       });
+      await updateSeasonSummaryIfNewer(season, date, Number(cumulativeMm));
       setMessage({ type: 'ok', text: `נשמר נתון היסטורי: ${formatDateIL(date)}` });
       setDate('');
       setAmountMm('');

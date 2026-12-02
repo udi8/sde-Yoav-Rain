@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useReadings } from '../hooks/useReadings';
+import { useSeasonSummaries } from '../hooks/useSeasonSummaries';
+import { useSeasonReadings } from '../hooks/useSeasonReadings';
 import { FieldHero } from '../components/FieldHero';
 import { InstallNotifyBar } from '../components/InstallNotifyBar';
 import { RainGauge } from '../components/RainGauge';
@@ -13,26 +14,42 @@ import { formatWeekdayShortIL } from '../utils/format';
 import './PublicPage.css';
 
 export function PublicPage() {
-  const { readings, loading, error } = useReadings();
   const nowSeason = currentSeason();
   const [selectedSeason, setSelectedSeason] = useState(nowSeason);
+
+  // Season totals only (one tiny doc per season) — used for the season
+  // picker's options, the comparison chart, and the historical average.
+  // Keeping this separate from the season-scoped daily readings below is
+  // what keeps a public page visit's Firestore reads from scaling with the
+  // size of the whole readings collection — see useSeasonSummaries.js.
+  const { summaries, loading: summariesLoading, error: summariesError } = useSeasonSummaries();
 
   // Always include the current season as a selectable option, even before
   // it has any readings — otherwise the <select>'s value (defaulting to
   // nowSeason) matches none of its <option>s and the browser silently
   // displays a different one than what's actually shown below it.
   const seasons = useMemo(() => {
-    const fromReadings = new Set(readings.map((r) => r.season));
-    fromReadings.add(nowSeason);
-    return sortedSeasons([...fromReadings]);
-  }, [readings, nowSeason]);
-
-  const latest = useMemo(() => {
-    const seasonReadings = readings.filter((r) => r.season === nowSeason);
-    return seasonReadings[seasonReadings.length - 1] || null;
-  }, [readings, nowSeason]);
+    const fromSummaries = new Set(summaries.map((s) => s.season));
+    fromSummaries.add(nowSeason);
+    return sortedSeasons([...fromSummaries]);
+  }, [summaries, nowSeason]);
 
   const activeSeason = seasons.includes(selectedSeason) ? selectedSeason : nowSeason;
+
+  // The "today" hero tag always reflects the current season regardless of
+  // which season is selected for browsing below, so it needs its own
+  // subscription — a separate query from `activeSeasonReadings`, though
+  // Firestore's client SDK shares one underlying watch when the two happen
+  // to be the same season (the common case).
+  const { readings: currentSeasonReadings, loading: currentLoading, error: currentError } =
+    useSeasonReadings(nowSeason);
+  const { readings: activeSeasonReadings, loading: activeLoading, error: activeError } =
+    useSeasonReadings(activeSeason);
+
+  const loading = summariesLoading || currentLoading || activeLoading;
+  const error = summariesError || currentError || activeError;
+
+  const latest = currentSeasonReadings[currentSeasonReadings.length - 1] || null;
 
   const pctOfAvg = latest ? Math.round((latest.cumulativeMm / FULL_SEASON_AVERAGE_MM) * 100) : null;
 
@@ -42,17 +59,12 @@ export function PublicPage() {
   // how our own recorded seasons compare to it, and updates on its own as
   // more seasons are added.
   const actualAverage = useMemo(() => {
-    const bySeason = new Map();
-    for (const r of readings) {
-      if (r.season === nowSeason) continue; // exclude the still-in-progress season
-      const prev = bySeason.get(r.season);
-      if (!prev || r.date > prev.date) bySeason.set(r.season, r);
-    }
-    if (bySeason.size === 0) return null;
-    const totals = [...bySeason.values()].map((r) => r.cumulativeMm);
+    const completed = summaries.filter((s) => s.season !== nowSeason);
+    if (completed.length === 0) return null;
+    const totals = completed.map((s) => s.cumulativeMm);
     const avg = totals.reduce((sum, v) => sum + v, 0) / totals.length;
     return { count: totals.length, avg, diff: avg - FULL_SEASON_AVERAGE_MM };
-  }, [readings, nowSeason]);
+  }, [summaries, nowSeason]);
 
   const readingsTableRef = useRef(null);
 
@@ -172,12 +184,12 @@ export function PublicPage() {
             </section>
 
             <section className="season-chart-section">
-              <SeasonChart season={activeSeason} readings={readings} />
+              <SeasonChart season={activeSeason} readings={activeSeasonReadings} />
             </section>
 
             <section className="compare-section">
               <SeasonCompareChart
-                readings={readings}
+                summaries={summaries}
                 currentSeason={nowSeason}
                 selectedSeason={activeSeason}
                 onSelectSeason={handleSelectSeason}
@@ -186,7 +198,7 @@ export function PublicPage() {
 
             <section className="readings-section" ref={readingsTableRef}>
               <ReadingsTable
-                readings={readings.filter((r) => r.season === activeSeason)}
+                readings={activeSeasonReadings}
                 seasonLabel={seasonLabel(activeSeason)}
               />
             </section>

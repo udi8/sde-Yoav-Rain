@@ -22,6 +22,17 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ─── Season summaries ───────────────────────────────────────────────
+    // One doc per season (`{ season, date, cumulativeMm }` — that season's
+    // latest reading), kept in sync by src/utils/seasonSummary.js whenever
+    // an admin saves a reading. Lets the cross-season comparison chart and
+    // historical-average figure read a handful of tiny docs instead of the
+    // whole (ever-growing) `readings` collection on every public visit.
+    match /seasonSummaries/{season} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // ─── Admins ───────────────────────────────────────────────────────
     // A signed-in user may always check their own admin doc (so the app can
     // tell them whether they're allowed in); only admins can list everyone

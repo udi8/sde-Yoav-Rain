@@ -63,7 +63,7 @@ async function getAccessToken(env) {
   const claimSet = base64url(
     JSON.stringify({
       iss: env.FIREBASE_CLIENT_EMAIL,
-      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      scope: 'https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/datastore',
       aud: TOKEN_URL,
       exp: now + 3600,
       iat: now,
@@ -86,15 +86,31 @@ async function getAccessToken(env) {
   return cachedToken;
 }
 
+// Returns the signed-in user's verified email, or null if the token is
+// invalid/unverified — the check is "is this a real signed-in Firebase
+// user", not "is this an admin" (that's isAdminEmail below).
 async function verifyFirebaseIdToken(idToken, apiKey) {
   const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ idToken }),
   });
-  if (!res.ok) return false;
+  if (!res.ok) return null;
   const data = await res.json();
-  return Array.isArray(data.users) && data.users.length > 0;
+  const user = data.users?.[0];
+  if (!user || user.emailVerified !== true || !user.email) return null;
+  return user.email;
+}
+
+// Mirrors firestore.rules' isAdmin(): admins/{email.lower()} must exist.
+// Without this, /notify only checked "is this *some* signed-in Google
+// account" — since sign-in itself isn't restricted to admins, anyone with
+// a Google account could have sent an arbitrary push to every subscriber.
+async function isAdminEmail(email, accessToken, projectId) {
+  const docId = encodeURIComponent(email.toLowerCase());
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/admins/${docId}`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  return res.status === 200;
 }
 
 async function callIid(url, accessToken, topic, token) {
@@ -141,14 +157,17 @@ async function handleUnsubscribe(request, env, cors) {
 async function handleNotify(request, env, cors) {
   const auth = request.headers.get('Authorization') || '';
   const idToken = auth.replace(/^Bearer /, '');
-  if (!idToken || !(await verifyFirebaseIdToken(idToken, env.FIREBASE_API_KEY))) {
-    return json(401, { error: 'unauthorized' }, cors);
-  }
+  const email = idToken ? await verifyFirebaseIdToken(idToken, env.FIREBASE_API_KEY) : null;
+  if (!email) return json(401, { error: 'unauthorized' }, cors);
 
   const { topic, title, body, url } = await request.json();
   if (!topic || !title) return json(400, { error: 'missing topic/title' }, cors);
 
   const accessToken = await getAccessToken(env);
+
+  if (!(await isAdminEmail(email, accessToken, env.FIREBASE_PROJECT_ID))) {
+    return json(403, { error: 'forbidden: admin only' }, cors);
+  }
   const res = await fetch(
     `https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`,
     {

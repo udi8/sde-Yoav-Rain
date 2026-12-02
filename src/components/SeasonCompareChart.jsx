@@ -25,33 +25,28 @@ import './SeasonCompareChart.css';
 // there's more than this many seasons to zoom through in the first place.
 const MIN_ZOOM_SEASONS = 5;
 
-export function SeasonCompareChart({ readings, currentSeason, selectedSeason, onSelectSeason }) {
+export function SeasonCompareChart({ summaries, currentSeason, selectedSeason, onSelectSeason }) {
   // Recharts' Brush keeps its own zoom/pan position in a Redux store keyed
   // off this array's *identity*, resetting to the full range whenever it
   // sees what looks like new data — so a fresh array on every render (as
-  // `readings.map(...)` would produce) silently snapped the brush back to
+  // `summaries.map(...)` would produce) silently snapped the brush back to
   // full zoom on every re-render, making dragging feel broken/stuck. Memoing
   // it keeps the same reference across renders that don't actually change
-  // the underlying readings.
+  // the underlying summaries.
   const data = useMemo(() => {
-    const bySeason = new Map();
-    for (const r of readings) {
-      const prev = bySeason.get(r.season);
-      if (!prev || r.date > prev.date) bySeason.set(r.season, r);
-    }
-
-    const seasons = sortedSeasons([...bySeason.keys()]);
+    const seasons = sortedSeasons(summaries.map((s) => s.season));
+    const bySeason = new Map(summaries.map((s) => [s.season, s]));
     return seasons.map((s) => {
-      const last = bySeason.get(s);
+      const summary = bySeason.get(s);
       return {
         season: s,
         label: seasonLabel(s),
-        totalMm: last.cumulativeMm,
+        totalMm: summary.cumulativeMm,
         ongoing: s === currentSeason,
-        pctOfAvg: Math.round((last.cumulativeMm / FULL_SEASON_AVERAGE_MM) * 100),
+        pctOfAvg: Math.round((summary.cumulativeMm / FULL_SEASON_AVERAGE_MM) * 100),
       };
     });
-  }, [readings, currentSeason]);
+  }, [summaries, currentSeason]);
 
   const maxTotal = Math.max(...data.map((d) => d.totalMm), 1);
   const recordTotal = Math.max(...data.filter((d) => !d.ongoing).map((d) => d.totalMm), 0);

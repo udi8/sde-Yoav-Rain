@@ -7,6 +7,7 @@ import { formatDateIL } from '../utils/format';
 import { formatAdminName } from '../utils/adminName';
 import { buildDailyReadingMessage, buildWhatsAppShareUrl } from '../utils/whatsapp';
 import { notifyNewReading } from '../notifications';
+import { updateSeasonSummaryIfNewer } from '../utils/seasonSummary';
 import { DateField } from './DateField';
 
 function todayISO() {
@@ -56,6 +57,7 @@ export function AdminDailyForm({ readings }) {
       source: 'manual',
       enteredBy: formatAdminName(adminProfile) || user?.displayName || user?.email || null,
     });
+    await updateSeasonSummaryIfNewer(season, date, cumulativeMm);
     return cumulativeMm;
   }
 
