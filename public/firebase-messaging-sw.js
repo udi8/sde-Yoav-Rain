@@ -27,10 +27,26 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 
 const messaging = firebase.messaging();
 
+// FCM only promises "at-least-once" delivery — it can and does sometimes
+// redeliver the exact same message to the exact same device, by design
+// (not a bug on our end). Cache Storage (not a plain variable) survives
+// the service worker being restarted between the two deliveries, which a
+// single in-memory Set wouldn't.
+async function isDuplicateMessage(messageId) {
+  if (!messageId) return false;
+  const cache = await caches.open('fcm-dedup-v1');
+  const key = new Request('https://dedup.local/' + messageId);
+  if (await cache.match(key)) return true;
+  await cache.put(key, new Response('1'));
+  return false;
+}
+
 // Background messages (app closed or in another tab) show as a system
 // notification; foreground messages are handled in src/notifications.js
 // instead, since the page is already open.
-messaging.onBackgroundMessage((payload) => {
+messaging.onBackgroundMessage(async (payload) => {
+  if (await isDuplicateMessage(payload.messageId)) return;
+
   const title = payload.notification?.title || 'מד-גשם שדה יואב';
   const options = {
     body: payload.notification?.body,

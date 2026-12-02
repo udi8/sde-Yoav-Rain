@@ -61,7 +61,14 @@ export async function enablePushNotifications() {
 
   if (!foregroundListenerRegistered) {
     foregroundListenerRegistered = true;
+    const seenMessageIds = new Set();
     onMessage(messaging, (payload) => {
+      // FCM's "at-least-once" delivery can redeliver the same message —
+      // see the matching check in public/firebase-messaging-sw.js.
+      if (payload.messageId) {
+        if (seenMessageIds.has(payload.messageId)) return;
+        seenMessageIds.add(payload.messageId);
+      }
       if (Notification.permission !== 'granted') return;
       const title = payload.notification?.title || 'מד-גשם שדה יואב';
       // Same tag as the service worker's showNotification() — see the
