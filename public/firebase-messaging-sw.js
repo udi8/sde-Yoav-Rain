@@ -30,6 +30,11 @@ messaging.onBackgroundMessage((payload) => {
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     data: { url: payload.data?.url || '/' },
+    // Same tag as the foreground Notification() in src/notifications.js —
+    // if both the service worker and an open tab end up handling the same
+    // push (the browser's foreground/background split isn't airtight),
+    // the second call replaces the first instead of showing twice.
+    tag: 'new-rain-reading',
   };
   self.registration.showNotification(title, options);
 

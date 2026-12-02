@@ -21,6 +21,12 @@ async function registerSW() {
   return navigator.serviceWorker.register('/firebase-messaging-sw.js');
 }
 
+// onMessage() adds a listener rather than replacing one, so calling
+// enablePushNotifications() more than once (e.g. the button clicked
+// twice) would otherwise fire the same incoming message through two
+// listeners — two separate Notification() calls, i.e. a duplicate.
+let foregroundListenerRegistered = false;
+
 // Requests notification permission, registers the device's FCM token with
 // the shared topic (via the Cloudflare Worker, since that call needs a
 // credential that can't live in the browser — see worker/README.md), and
@@ -47,14 +53,20 @@ export async function enablePushNotifications() {
   });
   if (!res.ok) throw new Error('הרישום להתראות נכשל');
 
-  onMessage(messaging, (payload) => {
-    if (Notification.permission !== 'granted') return;
-    const title = payload.notification?.title || 'מד-גשם שדה יואב';
-    new Notification(title, {
-      body: payload.notification?.body,
-      icon: '/icons/icon-192.png',
+  if (!foregroundListenerRegistered) {
+    foregroundListenerRegistered = true;
+    onMessage(messaging, (payload) => {
+      if (Notification.permission !== 'granted') return;
+      const title = payload.notification?.title || 'מד-גשם שדה יואב';
+      // Same tag as the service worker's showNotification() — see the
+      // comment there for why.
+      new Notification(title, {
+        body: payload.notification?.body,
+        icon: '/icons/icon-192.png',
+        tag: 'new-rain-reading',
+      });
     });
-  });
+  }
 
   localStorage.setItem('push-enabled', '1');
 }
