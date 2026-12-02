@@ -42,8 +42,11 @@ messaging.onBackgroundMessage((payload) => {
   // unread notifications — only iOS needs this explicit call (16.4+,
   // installed home-screen apps only). Cleared when the app is opened —
   // see the clearAppBadge() call in src/App.jsx.
-  if ('setAppBadge' in self.registration) {
-    self.registration.setAppBadge(1).catch(() => {});
+  // Badging lives on Navigator, not ServiceWorkerRegistration — `self` in
+  // a service worker exposes it as `self.navigator`, same object as
+  // `navigator` in the page.
+  if ('setAppBadge' in self.navigator) {
+    self.navigator.setAppBadge(1).catch(() => {});
   }
 });
 
