@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { isSupported, getAnalytics } from 'firebase/analytics';
 import { isSupported as isMessagingSupported, getMessaging } from 'firebase/messaging';
 
@@ -16,7 +16,15 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Persists Firestore's local cache (IndexedDB) across page loads. On a
+// fresh visit, a listener with a cached result from an earlier visit asks
+// the server "anything changed since then?" instead of re-fetching
+// everything — and if nothing changed, that doesn't count against the
+// free-tier daily read quota at all. Falls back to in-memory-only if
+// IndexedDB isn't available (e.g. private browsing) rather than throwing.
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache(),
+});
 export const googleProvider = new GoogleAuthProvider();
 
 // isSupported() resolves false instead of throwing where Analytics can't
