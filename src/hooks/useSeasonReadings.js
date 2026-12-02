@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { trackReads } from '../utils/usageTracking';
 
 // Scoped to one season at a time instead of the whole `readings`
 // collection (see useReadings.js) — the public page only ever displays one
@@ -36,6 +37,7 @@ export function useSeasonReadings(season) {
         docs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
         setReadings(docs);
         setLoading(false);
+        trackReads(snap.docs.length);
       },
       (err) => {
         setError(err);

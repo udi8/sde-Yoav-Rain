@@ -6,6 +6,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { PublicPage } from './pages/PublicPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { AdminPage } from './pages/AdminPage';
+import { trackBytes, trackVisit } from './utils/usageTracking';
 
 export default function App() {
   // The service worker sets an icon badge on a new-reading push (iOS
@@ -21,6 +22,31 @@ export default function App() {
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
+
+  // Self-tracked, approximate Hosting bandwidth — see
+  // src/utils/usageTracking.js for why this isn't Google's real billing
+  // number. transferSize is 0 for cross-origin resources without a
+  // Timing-Allow-Origin header (e.g. Google Fonts), so this undercounts
+  // somewhat, but it's the only same-origin-safe measurement available
+  // from the browser itself.
+  useEffect(() => {
+    trackVisit();
+    function reportBytes() {
+      const entries = [
+        ...performance.getEntriesByType('navigation'),
+        ...performance.getEntriesByType('resource'),
+      ];
+      const bytes = entries.reduce((sum, e) => sum + (e.transferSize || 0), 0);
+      trackBytes(bytes);
+    }
+    if (document.readyState === 'complete') {
+      reportBytes();
+    } else {
+      window.addEventListener('load', reportBytes, { once: true });
+      return () => window.removeEventListener('load', reportBytes);
+    }
+    return undefined;
   }, []);
 
   return (

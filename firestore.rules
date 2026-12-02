@@ -33,6 +33,21 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ─── Usage stats ────────────────────────────────────────────────────
+    // One doc per day (`{ firestoreReads, hostingBytes, visits }`), bumped
+    // by every visitor's own browser (see src/utils/usageTracking.js) and
+    // by the Cloudflare Worker (workerRequests) — self-tracked because
+    // Google Cloud Monitoring's real usage API requires billing enabled,
+    // which this project deliberately avoids. Not sensitive data (just
+    // counts), so public write is an acceptable trade-off; the field
+    // allowlist just keeps this collection from being used to stash
+    // anything else.
+    match /usageStats/{day} {
+      allow read: if true;
+      allow write: if request.resource.data.keys()
+        .hasOnly(['firestoreReads', 'hostingBytes', 'visits', 'workerRequests']);
+    }
+
     // ─── Admins ───────────────────────────────────────────────────────
     // A signed-in user may always check their own admin doc (so the app can
     // tell them whether they're allowed in); only admins can list everyone

@@ -187,12 +187,46 @@ async function handleNotify(request, env, cors) {
   return json(200, { ok: true }, cors);
 }
 
+// Self-tracked, approximate — same reasoning as src/utils/usageTracking.js
+// on the client: Cloud Monitoring's real usage API needs billing enabled,
+// which this project avoids, so the worker counts its own requests into
+// the same daily usageStats doc the client writes to.
+async function trackWorkerRequest(env) {
+  try {
+    const accessToken = await getAccessToken(env);
+    const day = new Date().toISOString().slice(0, 10);
+    const name = `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/usageStats/${day}`;
+    await fetch(
+      `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          writes: [
+            {
+              update: { name, fields: {} },
+              updateMask: { fieldPaths: [] },
+              updateTransforms: [{ fieldPath: 'workerRequests', increment: { integerValue: '1' } }],
+            },
+          ],
+        }),
+      }
+    );
+  } catch {
+    // best-effort — never let usage tracking break a real request
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
 
     const url = new URL(request.url);
+    // waitUntil lets this finish after the response is sent, without
+    // delaying it or risking cancellation when the isolate would
+    // otherwise be torn down.
+    ctx.waitUntil(trackWorkerRequest(env));
     try {
       if (url.pathname === '/subscribe' && request.method === 'POST') {
         return await handleSubscribe(request, env, cors);

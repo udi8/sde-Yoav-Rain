@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
+import { trackReads } from '../utils/usageTracking';
 
 // One doc per season (`{ season, date, cumulativeMm }` — the season's last
 // reading), kept in sync by src/utils/seasonSummary.js on every admin save.
@@ -19,6 +20,7 @@ export function useSeasonSummaries() {
       (snap) => {
         setSummaries(snap.docs.map((d) => d.data()));
         setLoading(false);
+        trackReads(snap.docs.length);
       },
       (err) => {
         setError(err);
