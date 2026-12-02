@@ -46,12 +46,18 @@ export async function enablePushNotifications() {
   const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
   if (!token) throw new Error('לא התקבל טוקן התראות');
 
+  // If the device's token rotated since the last time this ran, tell the
+  // worker to drop the old one from the topic first — otherwise the same
+  // device ends up with two live registrations and gets every message
+  // twice (see worker/src/index.js).
+  const previousToken = localStorage.getItem('push-fcm-token');
   const res = await fetch(`${WORKER_URL}/subscribe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, topic: TOPIC }),
+    body: JSON.stringify({ token, topic: TOPIC, previousToken }),
   });
   if (!res.ok) throw new Error('הרישום להתראות נכשל');
+  localStorage.setItem('push-fcm-token', token);
 
   if (!foregroundListenerRegistered) {
     foregroundListenerRegistered = true;

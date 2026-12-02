@@ -13,7 +13,8 @@
 //                       to that topic.
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const IID_URL = 'https://iid.googleapis.com/iid/v1:batchAdd';
+const IID_ADD_URL = 'https://iid.googleapis.com/iid/v1:batchAdd';
+const IID_REMOVE_URL = 'https://iid.googleapis.com/iid/v1:batchRemove';
 
 let cachedToken = null;
 let cachedExpiry = 0;
@@ -96,12 +97,8 @@ async function verifyFirebaseIdToken(idToken, apiKey) {
   return Array.isArray(data.users) && data.users.length > 0;
 }
 
-async function handleSubscribe(request, env, cors) {
-  const { token, topic } = await request.json();
-  if (!token || !topic) return json(400, { error: 'missing token/topic' }, cors);
-
-  const accessToken = await getAccessToken(env);
-  const res = await fetch(IID_URL, {
+async function callIid(url, accessToken, topic, token) {
+  return fetch(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -110,6 +107,33 @@ async function handleSubscribe(request, env, cors) {
     },
     body: JSON.stringify({ to: `/topics/${topic}`, registration_tokens: [token] }),
   });
+}
+
+async function handleSubscribe(request, env, cors) {
+  const { token, topic, previousToken } = await request.json();
+  if (!token || !topic) return json(400, { error: 'missing token/topic' }, cors);
+
+  const accessToken = await getAccessToken(env);
+
+  // A device's FCM token can rotate (e.g. across a service-worker update).
+  // If the client remembers its old token, drop it from the topic here so
+  // the same device doesn't end up with two live registrations getting
+  // every message twice.
+  if (previousToken && previousToken !== token) {
+    await callIid(IID_REMOVE_URL, accessToken, topic, previousToken).catch(() => {});
+  }
+
+  const res = await callIid(IID_ADD_URL, accessToken, topic, token);
+  if (!res.ok) return json(502, { error: await res.text() }, cors);
+  return json(200, { ok: true }, cors);
+}
+
+async function handleUnsubscribe(request, env, cors) {
+  const { token, topic } = await request.json();
+  if (!token || !topic) return json(400, { error: 'missing token/topic' }, cors);
+
+  const accessToken = await getAccessToken(env);
+  const res = await callIid(IID_REMOVE_URL, accessToken, topic, token);
   if (!res.ok) return json(502, { error: await res.text() }, cors);
   return json(200, { ok: true }, cors);
 }
@@ -153,6 +177,9 @@ export default {
     try {
       if (url.pathname === '/subscribe' && request.method === 'POST') {
         return await handleSubscribe(request, env, cors);
+      }
+      if (url.pathname === '/unsubscribe' && request.method === 'POST') {
+        return await handleUnsubscribe(request, env, cors);
       }
       if (url.pathname === '/notify' && request.method === 'POST') {
         return await handleNotify(request, env, cors);
