@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { isSupported, getAnalytics } from 'firebase/analytics';
+import { isSupported as isMessagingSupported, getMessaging } from 'firebase/messaging';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -24,3 +25,11 @@ export const googleProvider = new GoogleAuthProvider();
 isSupported().then((supported) => {
   if (supported) getAnalytics(app);
 });
+
+// Messaging isn't supported everywhere (e.g. some browsers' tracking
+// protection, or non-browser environments), so this resolves null there
+// instead of throwing — callers just treat push as unavailable.
+export async function getMessagingIfSupported() {
+  if (!(await isMessagingSupported())) return null;
+  return getMessaging(app);
+}

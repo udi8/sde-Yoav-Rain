@@ -6,6 +6,7 @@ import { seasonForDate, seasonLabel } from '../utils/season';
 import { formatDateIL } from '../utils/format';
 import { formatAdminName } from '../utils/adminName';
 import { buildDailyReadingMessage, buildWhatsAppShareUrl } from '../utils/whatsapp';
+import { notifyNewReading } from '../notifications';
 import { DateField } from './DateField';
 
 function todayISO() {
@@ -58,12 +59,24 @@ export function AdminDailyForm({ readings }) {
     return cumulativeMm;
   }
 
+  async function pushRainNotification(cumulativeMm) {
+    const idToken = await user?.getIdToken().catch(() => null);
+    if (!idToken) return;
+    await notifyNewReading({
+      idToken,
+      title: '☔ עדכון גשם חדש',
+      body: `${formatDateIL(date)} — ${amountMm} מ״מ, מצטבר ${cumulativeMm} מ״מ`,
+      url: '/',
+    });
+  }
+
   async function handleSave(e) {
     e.preventDefault();
     setSaving(true);
     setMessage(null);
     try {
       const cumulativeMm = await saveReading();
+      await pushRainNotification(cumulativeMm);
       setMessage({
         type: 'ok',
         text: `נשמר: ${formatDateIL(date)} — ${amountMm} מ״מ, מצטבר ${cumulativeMm} מ״מ`,
@@ -98,6 +111,7 @@ export function AdminDailyForm({ readings }) {
       } else {
         window.open(url, '_blank', 'noopener,noreferrer');
       }
+      await pushRainNotification(cumulativeMm);
       setMessage({
         type: 'ok',
         text: `נשמר: ${formatDateIL(date)} — ${amountMm} מ״מ, מצטבר ${cumulativeMm} מ״מ`,

@@ -1,0 +1,165 @@
+// Small, standalone backend for one job: send/manage push notifications
+// for the rain-gauge site, which otherwise runs entirely client-side on
+// Firebase's free (Spark) tier. It exists because FCM's HTTP v1 API needs
+// a short-lived OAuth2 token minted from a service-account credential —
+// a credential that must never ship to the browser (it would grant full
+// admin access to the Firebase project, not just "send a notification").
+//
+// Two endpoints:
+//   POST /subscribe  — any visitor who opts in: subscribes their device's
+//                       FCM token to the shared "new-rain-reading" topic.
+//   POST /notify      — only a signed-in user (checked via Firebase's own
+//                       token-verification endpoint): sends a notification
+//                       to that topic.
+
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const IID_URL = 'https://iid.googleapis.com/iid/v1:batchAdd';
+
+let cachedToken = null;
+let cachedExpiry = 0;
+
+function corsHeaders(request, env) {
+  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim());
+  const origin = request.headers.get('Origin') || '';
+  const allow = allowed.includes(origin) ? origin : allowed[0] || '';
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  };
+}
+
+function json(status, body, cors) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, 'Content-Type': 'application/json' },
+  });
+}
+
+function base64url(input) {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input);
+  let str = '';
+  for (const b of bytes) str += String.fromCharCode(b);
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function importPrivateKey(pem) {
+  const body = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/, '')
+    .replace(/-----END PRIVATE KEY-----/, '')
+    .replace(/\s/g, '');
+  const binary = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+  return crypto.subtle.importKey('pkcs8', binary, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, [
+    'sign',
+  ]);
+}
+
+async function getAccessToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedToken && now < cachedExpiry - 60) return cachedToken;
+
+  const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claimSet = base64url(
+    JSON.stringify({
+      iss: env.FIREBASE_CLIENT_EMAIL,
+      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: TOKEN_URL,
+      exp: now + 3600,
+      iat: now,
+    })
+  );
+  const unsigned = `${header}.${claimSet}`;
+  const key = await importPrivateKey(env.FIREBASE_PRIVATE_KEY);
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
+  const jwt = `${unsigned}.${base64url(signature)}`;
+
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${jwt}`,
+  });
+  if (!res.ok) throw new Error(`OAuth token exchange failed: ${await res.text()}`);
+  const data = await res.json();
+  cachedToken = data.access_token;
+  cachedExpiry = now + data.expires_in;
+  return cachedToken;
+}
+
+async function verifyFirebaseIdToken(idToken, apiKey) {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken }),
+  });
+  if (!res.ok) return false;
+  const data = await res.json();
+  return Array.isArray(data.users) && data.users.length > 0;
+}
+
+async function handleSubscribe(request, env, cors) {
+  const { token, topic } = await request.json();
+  if (!token || !topic) return json(400, { error: 'missing token/topic' }, cors);
+
+  const accessToken = await getAccessToken(env);
+  const res = await fetch(IID_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      access_token_auth: 'true',
+    },
+    body: JSON.stringify({ to: `/topics/${topic}`, registration_tokens: [token] }),
+  });
+  if (!res.ok) return json(502, { error: await res.text() }, cors);
+  return json(200, { ok: true }, cors);
+}
+
+async function handleNotify(request, env, cors) {
+  const auth = request.headers.get('Authorization') || '';
+  const idToken = auth.replace(/^Bearer /, '');
+  if (!idToken || !(await verifyFirebaseIdToken(idToken, env.FIREBASE_API_KEY))) {
+    return json(401, { error: 'unauthorized' }, cors);
+  }
+
+  const { topic, title, body, url } = await request.json();
+  if (!topic || !title) return json(400, { error: 'missing topic/title' }, cors);
+
+  const accessToken = await getAccessToken(env);
+  const res = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          topic,
+          notification: { title, body },
+          data: { url: url || '/' },
+          webpush: { fcm_options: { link: url || '/' } },
+        },
+      }),
+    }
+  );
+  if (!res.ok) return json(502, { error: await res.text() }, cors);
+  return json(200, { ok: true }, cors);
+}
+
+export default {
+  async fetch(request, env) {
+    const cors = corsHeaders(request, env);
+    if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === '/subscribe' && request.method === 'POST') {
+        return await handleSubscribe(request, env, cors);
+      }
+      if (url.pathname === '/notify' && request.method === 'POST') {
+        return await handleNotify(request, env, cors);
+      }
+      return json(404, { error: 'not found' }, cors);
+    } catch (err) {
+      return json(500, { error: err.message }, cors);
+    }
+  },
+};

@@ -1,0 +1,12 @@
+name = "sde-yoav-notify"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "sde-yoav-rain"
+FIREBASE_API_KEY = "AIzaSyCDH2s1pw-27o7DOdg43LKZrs4XPFrmFnw"
+ALLOWED_ORIGINS = "https://sde-yoav-rain.web.app,https://sde-yoav-rain.firebaseapp.com,http://localhost:5173"
+
+# Secrets (NOT stored here — set once via `wrangler secret put <NAME>`):
+#   FIREBASE_CLIENT_EMAIL   — client_email from firebase-adminsdk-key.json
+#   FIREBASE_PRIVATE_KEY    — private_key from firebase-adminsdk-key.json

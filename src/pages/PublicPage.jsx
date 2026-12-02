@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useReadings } from '../hooks/useReadings';
 import { FieldHero } from '../components/FieldHero';
+import { InstallNotifyBar } from '../components/InstallNotifyBar';
 import { RainGauge } from '../components/RainGauge';
 import { SeasonChart } from '../components/SeasonChart';
 import { SeasonCompareChart } from '../components/SeasonCompareChart';
@@ -90,6 +91,8 @@ export function PublicPage() {
       </header>
 
       <main className="container">
+        <InstallNotifyBar />
+
         {loading && <p className="loading">טוען נתונים…</p>}
         {error && <p className="error-msg">שגיאה בטעינת הנתונים: {error.message}</p>}
 

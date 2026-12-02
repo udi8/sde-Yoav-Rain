@@ -1,0 +1,31 @@
+.install-notify-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--tag-inner);
+  border: 2px dashed var(--rule-soft);
+  border-radius: 4px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.install-notify-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.install-notify-row .btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.install-notify-error {
+  flex-basis: 100%;
+  color: var(--earth);
+  font-size: 12px;
+}
