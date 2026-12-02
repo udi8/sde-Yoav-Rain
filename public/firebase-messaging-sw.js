@@ -32,6 +32,14 @@ messaging.onBackgroundMessage((payload) => {
     data: { url: payload.data?.url || '/' },
   };
   self.registration.showNotification(title, options);
+
+  // Android shows an icon badge for installed PWAs on its own, based on
+  // unread notifications — only iOS needs this explicit call (16.4+,
+  // installed home-screen apps only). Cleared when the app is opened —
+  // see the clearAppBadge() call in src/App.jsx.
+  if ('setAppBadge' in self.registration) {
+    self.registration.setAppBadge(1).catch(() => {});
+  }
 });
 
 self.addEventListener('notificationclick', (event) => {
