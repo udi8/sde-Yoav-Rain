@@ -18,6 +18,13 @@ firebase.initializeApp({
   appId: '1:552131953158:web:baecf3a766f24a36987987',
 });
 
+// Without this, a newly deployed service worker sits "waiting" until every
+// open tab/instance of the installed app is fully closed — so a code fix
+// here wouldn't actually take effect until then. This makes a new version
+// take over the moment it's installed instead.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
 const messaging = firebase.messaging();
 
 // Background messages (app closed or in another tab) show as a system
