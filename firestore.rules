@@ -46,6 +46,22 @@ service cloud.firestore {
       allow read: if true;
       allow write: if request.resource.data.keys()
         .hasOnly(['firestoreReads', 'hostingBytes', 'visits', 'workerRequests']);
+
+      // One doc per distinct browser that visited that day (doc id = a
+      // random id the browser keeps in localStorage) — counting the docs
+      // is counting distinct visitors. Only a `ts` field, nothing
+      // identifying.
+      match /visitors/{visitorId} {
+        allow read: if true;
+        allow write: if request.resource.data.keys().hasOnly(['ts']);
+      }
+    }
+
+    // Same idea as the per-day `visitors` subcollection above, but keyed
+    // by month (doc id = "YYYY-MM") for a monthly unique-visitor count.
+    match /usageStatsMonthly/{month}/visitors/{visitorId} {
+      allow read: if true;
+      allow write: if request.resource.data.keys().hasOnly(['ts']);
     }
 
     // ─── Admins ───────────────────────────────────────────────────────

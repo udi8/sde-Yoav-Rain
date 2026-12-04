@@ -9,6 +9,7 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { useUsageStats } from '../hooks/useUsageStats';
+import { useUniqueVisitors } from '../hooks/useUniqueVisitors';
 import { formatDateIL } from '../utils/format';
 import './AdminStats.css';
 
@@ -63,6 +64,7 @@ function MetricCard({ label, count, quotaLabel, pct }) {
 
 export function AdminStats() {
   const { days, loading } = useUsageStats();
+  const { today: uniqueToday, month: uniqueMonth } = useUniqueVisitors();
 
   const today = days[days.length - 1] || null;
   const history = days.slice(-14).map((d) => ({
@@ -84,6 +86,21 @@ export function AdminStats() {
 
       {!loading && today && (
         <>
+          <div className="visitors-row">
+            <div className="visitors-tile">
+              <span className="visitors-label">מבקרים שונים היום</span>
+              <span className="visitors-count">
+                <bdi>{uniqueToday ?? '—'}</bdi>
+              </span>
+            </div>
+            <div className="visitors-tile">
+              <span className="visitors-label">מבקרים שונים החודש</span>
+              <span className="visitors-count">
+                <bdi>{uniqueMonth ?? '—'}</bdi>
+              </span>
+            </div>
+          </div>
+
           <div className="usage-cards">
             <MetricCard
               label="קריאות Firestore"
@@ -153,7 +170,9 @@ export function AdminStats() {
             הערכה עצמית, לא מספר מדויק מחשבון Google — Firebase (Spark) לא מאפשר לבדוק
             את המכסה האמיתית בלי להפעיל חיוב בפרויקט. כל כניסה לאתר סופרת בעצמה כמה
             מסמכים התקבלו וכמה בייטים הורדו, וה-Worker סופר את עצמו — קרוב למספר
-            האמיתי, נוטה להערכת-יתר ולא להערכת-חסר.
+            האמיתי, נוטה להערכת-יתר ולא להערכת-חסר. מספר המבקרים השונים מבוסס על
+            מזהה אנונימי שנשמר בדפדפן — מי שמנקה היסטוריה או נכנס ממכשיר נוסף נספר
+            פעמיים; ל-Google Analytics יש מדידה מדויקת יותר.
           </p>
         </>
       )}

@@ -6,7 +6,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { PublicPage } from './pages/PublicPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { AdminPage } from './pages/AdminPage';
-import { trackBytes, trackVisit } from './utils/usageTracking';
+import { trackBytes, trackUniqueVisit, trackVisit } from './utils/usageTracking';
 
 export default function App() {
   // The service worker sets an icon badge on a new-reading push (iOS
@@ -32,6 +32,7 @@ export default function App() {
   // from the browser itself.
   useEffect(() => {
     trackVisit();
+    trackUniqueVisit();
     function reportBytes() {
       const entries = [
         ...performance.getEntriesByType('navigation'),
