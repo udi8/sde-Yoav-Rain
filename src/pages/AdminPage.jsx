@@ -7,6 +7,7 @@ import { AdminDailyForm } from '../components/AdminDailyForm';
 import { AdminHistoricalForm } from '../components/AdminHistoricalForm';
 import { AdminReadingsList } from '../components/AdminReadingsList';
 import { AdminManagement } from '../components/AdminManagement';
+import { AdminStats } from '../components/AdminStats';
 import './AdminPage.css';
 
 export function AdminPage() {
@@ -50,6 +51,12 @@ export function AdminPage() {
           >
             ניהול מנהלים
           </button>
+          <button
+            className={tab === 'stats' ? 'tab active' : 'tab'}
+            onClick={() => setTab('stats')}
+          >
+            סטטיסטיקה
+          </button>
         </div>
       </div>
 
@@ -58,6 +65,8 @@ export function AdminPage() {
           <h2>מנהלי המערכת</h2>
           <AdminManagement />
         </div>
+      ) : tab === 'stats' ? (
+        <AdminStats />
       ) : (
         <div className="admin-content">
           <div className="card admin-form-card">
