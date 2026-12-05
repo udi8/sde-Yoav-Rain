@@ -221,7 +221,11 @@ export function PublicPage() {
 
       <footer className="page-footer">
         <div className="container">
-          <p>קיבוץ שדה יואב · נתוני משקעים נאספים מדי בוקר</p>
+          <p>
+            קיבוץ שדה יואב · נתוני משקעים נאספים מדי בוקר · תודה ל
+            <span className="signature">יגאל שרוני</span> על 35 שנות מדידה (<bdi>1991–2026</bdi>), ובהצלחה ל
+            <span className="signature">עמיתי גור</span> שממשיך
+          </p>
         </div>
       </footer>
     </div>

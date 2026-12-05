@@ -311,6 +311,14 @@
   gap: 16px;
 }
 
+.page-footer p {
+  line-height: 1.6;
+}
+
+.page-footer .signature {
+  font-size: 18px;
+}
+
 .whatsapp-join-btn {
   display: inline-flex;
   align-items: center;
