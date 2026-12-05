@@ -114,6 +114,25 @@
   background: var(--tag-inner);
 }
 
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.whatsapp-join-btn-compact {
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  align-self: auto;
+}
+
+.whatsapp-join-btn-compact .whatsapp-icon {
+  width: 18px;
+  height: 18px;
+}
+
 .public-page main {
   flex: 1;
   padding-top: 20px;

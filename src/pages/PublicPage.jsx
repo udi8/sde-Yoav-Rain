@@ -105,9 +105,12 @@ export function PublicPage() {
           </div>
           <div className="header-side">
             <span className="season-badge">חורף {seasonLabel(nowSeason)}</span>
-            <Link to="/admin/login" className="admin-link">
-              כניסת מנהלים
-            </Link>
+            <div className="header-links">
+              <WhatsAppJoinButton compact />
+              <Link to="/admin/login" className="admin-link">
+                כניסת מנהלים
+              </Link>
+            </div>
           </div>
         </div>
       </header>
@@ -218,7 +221,6 @@ export function PublicPage() {
 
       <footer className="page-footer">
         <div className="container">
-          <WhatsAppJoinButton />
           <p>קיבוץ שדה יואב · נתוני משקעים נאספים מדי בוקר</p>
         </div>
       </footer>
