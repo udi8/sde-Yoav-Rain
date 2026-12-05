@@ -1,4 +1,5 @@
 import { formatDateIL } from '../utils/format';
+import { FULL_SEASON_AVERAGE_MM } from '../utils/historicalAverage';
 import './ReadingsTable.css';
 
 // Read-only public listing of every measurement in a season — the chart
@@ -8,6 +9,7 @@ import './ReadingsTable.css';
 export function ReadingsTable({ readings, seasonLabel }) {
   const sorted = [...readings].sort((a, b) => (a.date < b.date ? 1 : -1));
   const total = sorted.length ? Math.max(...sorted.map((r) => r.cumulativeMm)) : null;
+  const pctOfAvg = total !== null ? Math.round((total / FULL_SEASON_AVERAGE_MM) * 100) : null;
 
   return (
     <div className="readings-card card">
@@ -15,7 +17,7 @@ export function ReadingsTable({ readings, seasonLabel }) {
         <h3>כל המדידות לעונת {seasonLabel}</h3>
         {total !== null && (
           <span className="readings-card-total">
-            סה״כ <strong>{total}</strong> מ״מ
+            סה״כ <strong>{total}</strong> מ״מ · <bdi>{pctOfAvg}%</bdi> מהממוצע
           </span>
         )}
       </div>

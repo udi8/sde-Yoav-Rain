@@ -64,24 +64,15 @@ export function SeasonChart({ season, readings }) {
   const ticks = monthTicks(startYear);
 
   const latestActual = [...actualPoints].sort((a, b) => b.day - a.day)[0];
-  const pctOfAvg = latestActual ? Math.round((latestActual.actualMm / FULL_SEASON_AVERAGE_MM) * 100) : null;
   const chartSummary = latestActual
-    ? `נכון ל-${formatDateIL(latestActual.date)}: ${latestActual.actualMm} מ״מ מצטבר (${pctOfAvg}% מהממוצע), לעומת ממוצע רב-שנתי של ${FULL_SEASON_AVERAGE_MM} מ״מ לעונה שלמה.`
+    ? `נכון ל-${formatDateIL(latestActual.date)}: ${latestActual.actualMm} מ״מ מצטבר, לעומת ממוצע רב-שנתי של ${FULL_SEASON_AVERAGE_MM} מ״מ לעונה שלמה.`
     : `אין עדיין נתונים לעונת ${seasonLabel(season)}.`;
 
   return (
     <div className="season-chart">
       <div className="season-chart-header">
         <h3>עונת {seasonLabel(season)}</h3>
-        <span className="season-chart-sub">
-          מצטבר, מ״מ
-          {pctOfAvg !== null && (
-            <>
-              {' · '}
-              <bdi>{pctOfAvg}%</bdi> מהממוצע
-            </>
-          )}
-        </span>
+        <span className="season-chart-sub">מצטבר, מ״מ</span>
       </div>
       <p className="sr-only">{chartSummary}</p>
       <div aria-hidden="true">
