@@ -159,7 +159,7 @@ export function PublicPage() {
                     <div className="today-stat today-stat-accent">
                       <span className="today-stat-label">מהממוצע ({FULL_SEASON_AVERAGE_MM})</span>
                       <span className="today-stat-value">
-                        <bdi>{pctOfAvg}</bdi>%
+                        <bdi>{pctOfAvg}%</bdi>
                       </span>
                     </div>
                   </div>
