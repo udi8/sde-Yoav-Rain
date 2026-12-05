@@ -223,7 +223,7 @@ export function PublicPage() {
         <div className="container">
           <p>קיבוץ שדה יואב · נתוני משקעים נאספים מדי בוקר</p>
           <p className="footer-tribute-box">
-            תודה ליגאל שרוני על 35 שנות מדידה (<bdi>1991–2026</bdi>), ובהצלחה לעמיתי גור שממשיך
+            תודה ליגאל שרוני על 35 שנות מדידה (<bdi>1991–2026</bdi>), ובהצלחה לעמיתי גור שמחליף אותו
           </p>
         </div>
       </footer>
