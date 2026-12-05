@@ -66,7 +66,7 @@ export function AdminDailyForm({ readings }) {
     if (!idToken) return;
     await notifyNewReading({
       idToken,
-      title: '☔ עדכון גשם חדש',
+      title: '🌧️ עדכון גשם חדש',
       body: `${formatDateIL(date)} — ${amountMm} מ״מ, מצטבר ${cumulativeMm} מ״מ`,
       url: '/',
     });
