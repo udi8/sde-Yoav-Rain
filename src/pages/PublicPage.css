@@ -120,7 +120,10 @@
   gap: 8px;
 }
 
-.whatsapp-join-btn-compact {
+/* Doubled class so this wins over .whatsapp-join-btn's min-height
+   regardless of source order (both are single-class selectors, so
+   whichever rule came later in the file would otherwise win). */
+.whatsapp-join-btn.whatsapp-join-btn-compact {
   justify-content: center;
   width: 36px;
   min-height: 36px;
