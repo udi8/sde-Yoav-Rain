@@ -311,12 +311,13 @@
   gap: 16px;
 }
 
-.page-footer p {
+.footer-tribute-box {
+  margin-top: 14px;
+  background: var(--tag-inner);
+  border: 1px dashed var(--rule-soft);
+  border-radius: 4px;
+  padding: 12px 16px;
   line-height: 1.6;
-}
-
-.page-footer .signature {
-  font-size: 18px;
 }
 
 .whatsapp-join-btn {
