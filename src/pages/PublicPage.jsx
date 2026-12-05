@@ -4,6 +4,7 @@ import { useSeasonSummaries } from '../hooks/useSeasonSummaries';
 import { useSeasonReadings } from '../hooks/useSeasonReadings';
 import { FieldHero } from '../components/FieldHero';
 import { InstallNotifyBar } from '../components/InstallNotifyBar';
+import { WhatsAppJoinButton } from '../components/WhatsAppJoinButton';
 import { RainGauge } from '../components/RainGauge';
 import { SeasonChart } from '../components/SeasonChart';
 import { SeasonCompareChart } from '../components/SeasonCompareChart';
@@ -217,6 +218,7 @@ export function PublicPage() {
 
       <footer className="page-footer">
         <div className="container">
+          <WhatsAppJoinButton />
           <p>קיבוץ שדה יואב · נתוני משקעים נאספים מדי בוקר</p>
         </div>
       </footer>
