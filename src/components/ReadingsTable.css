@@ -45,8 +45,8 @@
 
 .readings-card .readings-table td:nth-child(2),
 .readings-card .readings-table td:nth-child(3) {
-  font-family: 'Karantina', cursive;
-  font-weight: 700;
-  font-size: 22px;
+  font-family: 'Alfa Slab One', cursive;
+  font-weight: 400;
+  font-size: 17px;
   color: var(--green);
 }
