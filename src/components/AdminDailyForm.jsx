@@ -97,6 +97,10 @@ export function AdminDailyForm({ readings }) {
     // navigate it once the save finishes — opening it only after the
     // `await` below would get it blocked as a popup on iOS Safari.
     const shareTab = window.open('', '_blank');
+    // Opened without 'noopener' (that would return null and lose the
+    // handle), so cut the back-reference by hand — otherwise the page we
+    // navigate it to could redirect this signed-in admin tab.
+    if (shareTab) shareTab.opener = null;
     setSaving(true);
     setMessage(null);
     try {

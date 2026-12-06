@@ -16,6 +16,8 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const IID_ADD_URL = 'https://iid.googleapis.com/iid/v1:batchAdd';
 const IID_REMOVE_URL = 'https://iid.googleapis.com/iid/v1:batchRemove';
 
+const ALLOWED_TOPICS = ['new-rain-reading'];
+
 let cachedToken = null;
 let cachedExpiry = 0;
 
@@ -125,9 +127,32 @@ async function callIid(url, accessToken, topic, token) {
   });
 }
 
+async function readJson(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+function isFcmToken(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096;
+}
+
+// Only same-site paths: a link in a push notification is opened by the
+// service worker, so an absolute/external URL here would be a phishing
+// vector if an admin account were ever compromised.
+function safePath(url) {
+  return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : '/';
+}
+
 async function handleSubscribe(request, env, cors) {
-  const { token, topic, previousToken } = await request.json();
-  if (!token || !topic) return json(400, { error: 'missing token/topic' }, cors);
+  const body = await readJson(request);
+  const { token, topic, previousToken } = body || {};
+  if (!isFcmToken(token) || !ALLOWED_TOPICS.includes(topic)) {
+    return json(400, { error: 'bad request' }, cors);
+  }
 
   const accessToken = await getAccessToken(env);
 
@@ -135,23 +160,32 @@ async function handleSubscribe(request, env, cors) {
   // If the client remembers its old token, drop it from the topic here so
   // the same device doesn't end up with two live registrations getting
   // every message twice.
-  if (previousToken && previousToken !== token) {
+  if (isFcmToken(previousToken) && previousToken !== token) {
     await callIid(IID_REMOVE_URL, accessToken, topic, previousToken).catch(() => {});
   }
 
   const res = await callIid(IID_ADD_URL, accessToken, topic, token);
-  if (!res.ok) return json(502, { error: await res.text() }, cors);
-  return json(200, { ok: true }, cors);
+  return upstreamResult(res, cors);
 }
 
 async function handleUnsubscribe(request, env, cors) {
-  const { token, topic } = await request.json();
-  if (!token || !topic) return json(400, { error: 'missing token/topic' }, cors);
+  const body = await readJson(request);
+  const { token, topic } = body || {};
+  if (!isFcmToken(token) || !ALLOWED_TOPICS.includes(topic)) {
+    return json(400, { error: 'bad request' }, cors);
+  }
 
   const accessToken = await getAccessToken(env);
   const res = await callIid(IID_REMOVE_URL, accessToken, topic, token);
-  if (!res.ok) return json(502, { error: await res.text() }, cors);
-  return json(200, { ok: true }, cors);
+  return upstreamResult(res, cors);
+}
+
+// Google's error bodies can include project details — log them for
+// `wrangler tail`, but never echo them back to the caller.
+async function upstreamResult(res, cors) {
+  if (res.ok) return json(200, { ok: true }, cors);
+  console.error('upstream error', res.status, await res.text());
+  return json(502, { error: 'upstream error' }, cors);
 }
 
 async function handleNotify(request, env, cors) {
@@ -160,8 +194,16 @@ async function handleNotify(request, env, cors) {
   const email = idToken ? await verifyFirebaseIdToken(idToken, env.FIREBASE_API_KEY) : null;
   if (!email) return json(401, { error: 'unauthorized' }, cors);
 
-  const { topic, title, body, url } = await request.json();
-  if (!topic || !title) return json(400, { error: 'missing topic/title' }, cors);
+  const payload = await readJson(request);
+  const { topic, title, body, url } = payload || {};
+  if (
+    !ALLOWED_TOPICS.includes(topic) ||
+    typeof title !== 'string' || !title || title.length > 120 ||
+    (body != null && (typeof body !== 'string' || body.length > 500))
+  ) {
+    return json(400, { error: 'bad request' }, cors);
+  }
+  const link = safePath(url);
 
   const accessToken = await getAccessToken(env);
 
@@ -176,15 +218,14 @@ async function handleNotify(request, env, cors) {
       body: JSON.stringify({
         message: {
           topic,
-          notification: { title, body },
-          data: { url: url || '/' },
-          webpush: { fcm_options: { link: url || '/' } },
+          notification: { title, body: body || '' },
+          data: { url: link },
+          webpush: { fcm_options: { link } },
         },
       }),
     }
   );
-  if (!res.ok) return json(502, { error: await res.text() }, cors);
-  return json(200, { ok: true }, cors);
+  return upstreamResult(res, cors);
 }
 
 // Self-tracked, approximate — same reasoning as src/utils/usageTracking.js
@@ -239,7 +280,8 @@ export default {
       }
       return json(404, { error: 'not found' }, cors);
     } catch (err) {
-      return json(500, { error: err.message }, cors);
+      console.error('worker error', err);
+      return json(500, { error: 'internal error' }, cors);
     }
   },
 };

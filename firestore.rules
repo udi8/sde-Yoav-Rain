@@ -42,26 +42,49 @@ service cloud.firestore {
     // counts), so public write is an acceptable trade-off; the field
     // allowlist just keeps this collection from being used to stash
     // anything else.
+    //
+    // Counters may only go up, by a plausible amount per write — otherwise
+    // anyone could set them to garbage (e.g. a huge number that paints the
+    // admin dashboard red). workerRequests is written only by the Worker's
+    // service account, which bypasses these rules, so clients get delta 0.
+    function counterRaisedBy(field, maxDelta) {
+      let before = resource == null ? 0 : resource.data.get(field, 0);
+      let after = request.resource.data.get(field, 0);
+      return after is int && after >= before && after - before <= maxDelta;
+    }
+
+    // Only the admin stats tab reads these, so reads are admin-only — a
+    // public `list` would also let anyone burn the daily read quota.
     match /usageStats/{day} {
-      allow read: if true;
-      allow write: if request.resource.data.keys()
-        .hasOnly(['firestoreReads', 'hostingBytes', 'visits', 'workerRequests']);
+      allow read: if isAdmin();
+      allow create, update: if day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        request.resource.data.keys()
+          .hasOnly(['firestoreReads', 'hostingBytes', 'visits', 'workerRequests']) &&
+        counterRaisedBy('firestoreReads', 5000) &&
+        counterRaisedBy('hostingBytes', 20000000) &&
+        counterRaisedBy('visits', 1) &&
+        counterRaisedBy('workerRequests', 0);
 
       // One doc per distinct browser that visited that day (doc id = a
       // random id the browser keeps in localStorage) — counting the docs
-      // is counting distinct visitors. Only a `ts` field, nothing
-      // identifying.
+      // is counting distinct visitors. Only a server-set `ts` field,
+      // nothing identifying.
       match /visitors/{visitorId} {
-        allow read: if true;
-        allow write: if request.resource.data.keys().hasOnly(['ts']);
+        allow read: if isAdmin();
+        allow create, update: if visitorId.size() <= 64 &&
+          request.resource.data.keys().hasOnly(['ts']) &&
+          request.resource.data.ts == request.time;
       }
     }
 
     // Same idea as the per-day `visitors` subcollection above, but keyed
     // by month (doc id = "YYYY-MM") for a monthly unique-visitor count.
     match /usageStatsMonthly/{month}/visitors/{visitorId} {
-      allow read: if true;
-      allow write: if request.resource.data.keys().hasOnly(['ts']);
+      allow read: if isAdmin();
+      allow create, update: if month.matches('^[0-9]{4}-[0-9]{2}$') &&
+        visitorId.size() <= 64 &&
+        request.resource.data.keys().hasOnly(['ts']) &&
+        request.resource.data.ts == request.time;
     }
 
     // ─── Admins ───────────────────────────────────────────────────────
