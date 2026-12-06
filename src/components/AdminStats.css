@@ -27,7 +27,7 @@
 }
 
 .visitors-count {
-  font-family: 'Karantina', cursive;
+  font-family: 'KarantinaNum', 'Karantina', cursive;
   font-weight: 700;
   font-size: 26px;
   color: var(--green);
@@ -65,7 +65,7 @@
 }
 
 .usage-count {
-  font-family: 'Karantina', cursive;
+  font-family: 'KarantinaNum', 'Karantina', cursive;
   font-weight: 700;
   font-size: 30px;
   line-height: 1;

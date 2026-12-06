@@ -1,3 +1,23 @@
+/* Layered over every Karantina usage (via the 'KarantinaNum' font stack
+   below) so actual numbers stay legible — Karantina's own 0 and 8 are
+   nearly identical at display sizes, differing only by a thin waist line
+   on the 8. Scoped to digits and the punctuation glued directly to them
+   (., /, %) so e.g. "2026/27" and "38%" read as one visual unit; Hebrew
+   letters fall through to Karantina untouched since this unicode-range
+   doesn't cover them. */
+@font-face {
+  font-family: 'KarantinaNum';
+  font-style: normal;
+  /* A range, not a single value: Alfa Slab One only ships one real weight,
+     so this maps every weight callers ask for (400 or 700, matching
+     Karantina's own two loaded weights) onto that same file instead of
+     having the browser synthesize a faux-bold. */
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/alfaslabone/v21/6NUQ8FmMKwSEKjnm5-4v-4Jh2dJhew.woff2) format('woff2');
+  unicode-range: U+0025, U+002E-002F, U+0030-0039;
+}
+
 :root {
   /* new palette — "field + tag" */
   --bg: #e3d5b4;
@@ -101,7 +121,7 @@ p {
 
 h2,
 h3 {
-  font-family: 'Karantina', cursive;
+  font-family: 'KarantinaNum', 'Karantina', cursive;
   font-weight: 700;
 }
 
@@ -178,7 +198,7 @@ svg text {
   padding: 10px 20px;
   border-radius: 2px;
   border: 2px solid var(--ink);
-  font-family: 'Karantina', cursive;
+  font-family: 'KarantinaNum', 'Karantina', cursive;
   font-size: 20px;
   font-weight: 700;
   cursor: pointer;
