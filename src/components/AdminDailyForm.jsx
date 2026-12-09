@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
@@ -23,6 +23,7 @@ export function AdminDailyForm({ readings }) {
   const [cumulativeOverride, setCumulativeOverride] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
+  const amountRef = useRef(null);
 
   const season = seasonForDate(date);
 
@@ -44,6 +45,7 @@ export function AdminDailyForm({ readings }) {
   function handleAmountChange(value) {
     setAmountMm(value);
     setCumulativeOverride('');
+    if (message?.type === 'error') setMessage(null);
   }
 
   async function saveReading() {
@@ -92,7 +94,13 @@ export function AdminDailyForm({ readings }) {
   }
 
   async function handleSaveAndShare() {
-    if (!date || amountMm === '') return;
+    // The button stays clickable even with no amount yet — a greyed-out
+    // button with no explanation read as "broken". Say what's missing instead.
+    if (amountMm === '') {
+      setMessage({ type: 'error', text: 'קודם צריך להזין כמות גשם (אפשר גם 0)' });
+      amountRef.current?.focus();
+      return;
+    }
     // Open the tab synchronously, in direct response to the click, and
     // navigate it once the save finishes — opening it only after the
     // `await` below would get it blocked as a popup on iOS Safari.
@@ -142,6 +150,7 @@ export function AdminDailyForm({ readings }) {
         <label htmlFor="amount">כמות גשם היום (מ״מ)</label>
         <input
           id="amount"
+          ref={amountRef}
           type="number"
           step="0.1"
           min="0"
@@ -171,7 +180,7 @@ export function AdminDailyForm({ readings }) {
           className="btn btn-secondary"
           type="button"
           onClick={handleSaveAndShare}
-          disabled={saving || amountMm === ''}
+          disabled={saving}
         >
           {saving ? 'שומר…' : 'שמירה ושליחה בוואטסאפ'}
         </button>
