@@ -173,9 +173,6 @@ export function AdminDailyForm({ readings }) {
       </div>
 
       <div className="form-actions">
-        <button className="btn btn-primary" type="submit" disabled={saving}>
-          {saving ? 'שומר…' : 'שמירה'}
-        </button>
         <button
           className="btn btn-secondary"
           type="button"
@@ -183,6 +180,9 @@ export function AdminDailyForm({ readings }) {
           disabled={saving}
         >
           {saving ? 'שומר…' : 'שמירה ושליחה בוואטסאפ'}
+        </button>
+        <button className="btn btn-primary" type="submit" disabled={saving}>
+          {saving ? 'שומר…' : 'שמירה'}
         </button>
       </div>
 
